@@ -62,9 +62,9 @@ funcionar.
 ┌──────────────────────────┐                   ┌─────────────────────────────┐
 │ Interface (HTML/CSS/JS)  │                   │ API REST (FastAPI)          │
 │ Service Worker (cache)   │   HTTP / JSON     │  ├─ validação e recálculo   │
-│ IndexedDB                │ ────────────────▶ │  ├─ idempotência por UUID   │
+│ IndexedDB                │ ────────────────▶│  ├─ idempotência por UUID   │
 │  ├─ dados mestres        │  sincronização    │  ├─ geração do PDF          │
-│  └─ calibrações locais   │ ◀──────────────── │  └─ SQLAlchemy ─▶ SQLite /  │
+│  └─ calibrações locais   │ ◀────────────────│  └─ SQLAlchemy ─▶ SQLite /  │
 │     (PENDENTE → SINCR.)  │   dados mestres   │                   SQL Server│
 └──────────────────────────┘                   └─────────────────────────────┘
 ```
