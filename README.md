@@ -1,127 +1,167 @@
 # Sistema de Calibração de Manômetros
 
-PWA para técnicos de instrumentação realizarem calibrações offline em
-tablet, com sincronização posterior para SQL Server e geração de
-certificado em PDF.
+Aplicativo web progressivo (PWA) para técnicos de instrumentação calibrarem
+manômetros em campo, em um tablet, **mesmo sem conexão de rede**. As
+calibrações ficam guardadas no próprio dispositivo e são enviadas ao servidor
+automaticamente quando a conexão volta. O servidor valida, recalcula e
+registra tudo, e gera o certificado de calibração em PDF.
 
-## Infraestrutura (opcional): publicando no Azure
+> Projeto desenvolvido como Trabalho de Conclusão de Curso em Engenharia de
+> Software (UNINTER). Todos os dados de exemplo deste repositório são
+> fictícios.
 
-Fora da numeração de fases: se a rede do tablet não alcançar o
-servidor local/VM (problema real de topologia de rede industrial,
-não do app), `docs/deploy-azure.md` tem o passo a passo completo para
-publicar a API no Azure App Service + Azure SQL Database, com HTTPS
-público e uma chave de API mínima (`API_KEY`) protegendo os endpoints
-contra acesso público não autorizado — resolve o acesso do tablet e,
-de quebra, a limitação de instalação do PWA via IP de rede local.
+## Problema
 
-## Status atual: **Fase 9 em andamento** (testes reais) + evoluções pós-MVP
+Calibrações de manômetros costumam ser feitas em áreas industriais onde a rede
+é instável ou inexistente, e os registros em papel ou planilha são sujeitos a
+erros de cálculo, perda de dados e falta de rastreabilidade. O sistema busca
+resolver isso com registro digital offline, cálculo automático do erro e da
+situação (aprovado/reprovado) e certificado gerado a partir dos dados
+validados.
 
-Todas as fases de desenvolvimento (1 a 8) estão concluídas — instalação,
-banco, API, telas, offline, sincronização e certificado já validados
-manualmente ao longo do desenvolvimento, inclusive com um tablet real
-acessando o servidor via VPN corporativa. Falta agora o roteiro
-estruturado de testes de aceite: **`docs/fase9-testes.md`**.
+## Funcionalidades
 
-### Evoluções pedidas depois do MVP original
+- Busca de instrumentos por TAG ou número de série.
+- Seleção do procedimento de calibração, filtrado pela compatibilidade com a
+  faixa de medição do instrumento.
+- Seleção do calibrador, com bloqueio de calibradores vencidos.
+- Duas leituras por ponto de medição: **antes** (como o instrumento foi
+  encontrado) e **depois** (após o ajuste). Apenas a leitura de depois define
+  o resultado; a de antes fica registrada para rastreabilidade.
+- Cálculo de erro, tolerância e situação por ponto, em tempo real, e resultado
+  final não editável.
+- Funcionamento offline: dados mestres e calibrações pendentes ficam no
+  IndexedDB do tablet.
+- Sincronização automática e idempotente (identificador único por calibração),
+  com nova tentativa em falhas de rede.
+- Recálculo completo no servidor, que não confia nos valores enviados pelo
+  cliente.
+- Certificado em PDF com dados do instrumento, procedimento, calibrador,
+  leituras antes/depois, erro, tolerância e resultado por ponto.
+- Situação do instrumento calculada: *calibrado* somente se a última calibração
+  foi aprovada, sincronizada e tem menos de 365 dias; caso contrário,
+  *pendente*.
+- Painel inicial com resumo, edição de dados do instrumento e carga de dados
+  por arquivos CSV (protegida por senha administrativa).
 
-- **Medição antes/depois**: o laudo de calibração registra duas
-  leituras por ponto — "antes" (como o instrumento foi encontrado) e
-  "depois" (como foi deixado, após o ajuste). O resultado
-  (aprovado/reprovado) considera só a leitura de depois; a de antes é
-  registro/rastreabilidade. Isso mudou o schema (`medicoes` agora tem
-  `valor_medido_antes`/`erro_antes` e `valor_medido_depois`/`erro_depois`),
-  a API, a tela de medições (dois campos por ponto) e o certificado PDF
-  (tabela com as duas leituras).
-- **Carga de dados reais**: `database/dados_reais/` (CSVs) +
-  `backend/app/carga_real.py` — carrega os ativos reais no
-  banco (SQLite por enquanto; SQL Server quando existir, mesmo script)
-  sem depender do seed de teste fictício.
-- Em standby, a pedido do usuário: navegação mais enxuta nas telas, e
-  cadastro de calibradores/instrumentos direto no app (hoje só têm um
-  calibrador em uso, não é urgente).
+## Tecnologias
 
-Entregue na Fase 1:
-- Estrutura completa do projeto (`frontend/`, `backend/`, `database/`, `docs/`)
-- Schema SQL Server (`database/schema.sql`) com as entidades combinadas
-- Dados de exemplo (`database/seed.sql`)
-- API FastAPI com endpoints de leitura de instrumentos/calibradores/procedimentos
+| Camada | Tecnologias |
+|---|---|
+| Frontend | HTML, CSS e JavaScript puros; IndexedDB; Service Worker; Web App Manifest |
+| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic v2, ReportLab |
+| Banco de dados | SQLite (desenvolvimento) e SQL Server (produção prevista), selecionados por `DATABASE_URL` |
 
-Entregue na Fase 2:
-- Telas de seleção (inicial, buscar/confirmar instrumento, procedimento,
-  calibrador, resumo), identidade visual aplicada
+O frontend não usa bibliotecas externas nem depende de internet para
+funcionar.
 
-Entregue na Fase 3:
-- Tela de medições, cálculo de erro/tolerância/situação em tempo real,
-  resultado final não editável
-
-Entregue na Fase 4:
-- `POST /calibracoes` (idempotente por UUID, recalcula tudo no
-  servidor), `GET /calibracoes` (histórico no servidor)
-
-Entregue na Fase 5:
-- `manifest.json` + ícones, Service Worker cacheando o
-  app shell, atualização controlada, detecção automática do endereço
-  da API (preparando teste em outro dispositivo na rede)
-
-Entregue na Fase 6:
-- `js/db.js`: IndexedDB nativo (sem biblioteca externa)
-- Dados mestres sincronizados do servidor para o tablet (automático e
-  sob demanda)
-- Todas as telas de seleção lendo do IndexedDB — app funciona sem rede
-- "Salvar calibração" grava localmente (`calibracoes_locais`, status
-  `PENDENTE`), com snapshot para rastreabilidade
-- Telas Pendentes e Histórico lendo do IndexedDB local
-
-Entregue na Fase 7:
-- `sincronizarCalibracoesPendentes()`: envia as calibrações `PENDENTE`
-  para `POST /calibracoes` (reaproveitando o endpoint idempotente da
-  Fase 4 — sem endpoint duplicado)
-- Roda sozinha ao abrir o app e quando a conexão volta; também dá pra
-  forçar pelo botão "Sincronizar agora" na tela de Pendentes
-- Retry automático em falha de rede (mantém `PENDENTE`, guarda
-  tentativas); falha de validação do servidor vira `ERRO` (não fica
-  tentando pra sempre — precisa de atenção humana)
-
-Entregue na Fase 8:
-- `GET /certificados/{uuid}`: gera o PDF do certificado automaticamente
-  assim que uma calibração é processada com sucesso, e regenera sob
-  demanda se o arquivo tiver sido perdido — o banco de dados tem tudo
-  que é necessário para recriá-lo a qualquer momento, sempre
-- Certificado com dados do instrumento, procedimento, calibrador,
-  tabela de medições (erro/tolerância/resultado por ponto, coloridos)
-  e o resultado final em destaque
-- No Histórico, botão "Ver certificado (PDF)" para calibrações já
-  sincronizadas
-
-Também descoberto neste ponto do projeto (de uma sessão em paralelo):
-uma exploração do caminho de publicação na Azure (`docs/deploy-azure.md`,
-proteção opcional por `API_KEY`, `frontend/js/config.js` para apontar
-o frontend a uma API publicada em domínio separado) — desligada por
-padrão, não interfere no uso local/VPN.
-
-Ainda não implementado:
-- Nada de código pendente do MVP original. O que falta é executar e
-  registrar o resultado do roteiro de testes em `docs/fase9-testes.md`
-  — perda de conexão, fechamento do app, reinicialização do tablet,
-  múltiplas calibrações offline, queda de rede durante sincronização,
-  duplicidade, dados inválidos, calibrador vencido, procedimento
-  incompatível, e rastreabilidade ponta a ponta.
-
-## Identidade visual
-
-Paleta própria do projeto:
-verde (`#8DC93C` → `#23B449`) + azul-marinho (`#27245F`).
-Detalhes e tokens em `docs/identidade-visual.md`, aplicados em
-`frontend/css/styles.css` desde a Fase 2. O ícone do PWA (um mostrador de
-manômetro, sobre fundo azul-marinho) fica em
-`frontend/assets/icons/`.
-
-## Estrutura
+## Arquitetura
 
 ```text
-calibracao-app/
-├── frontend/        # PWA (Fases 2, 5, 6)
-├── backend/          # API FastAPI (Fase 1 em diante)
-├── database/          # schema.sql + seed.sql (SQL Server)
-└── docs/               # decisões de arquitetura e identidade visual
+ Tablet (PWA)                                   Servidor
+┌──────────────────────────┐                   ┌─────────────────────────────┐
+│ Interface (HTML/CSS/JS)  │                   │ API REST (FastAPI)          │
+│ Service Worker (cache)   │   HTTP / JSON     │  ├─ validação e recálculo   │
+│ IndexedDB                │ ────────────────▶ │  ├─ idempotência por UUID   │
+│  ├─ dados mestres        │  sincronização    │  ├─ geração do PDF          │
+│  └─ calibrações locais   │ ◀──────────────── │  └─ SQLAlchemy ─▶ SQLite /  │
+│     (PENDENTE → SINCR.)  │   dados mestres   │                   SQL Server│
+└──────────────────────────┘                   └─────────────────────────────┘
 ```
+
+Decisões principais:
+
+- **Offline-first:** a interface lê e grava no IndexedDB; a rede só é usada
+  para sincronizar.
+- **Idempotência:** cada calibração tem um UUID gerado no tablet. Reenvios não
+  duplicam registros.
+- **Servidor como fonte da verdade:** erros, resultado e situação são
+  recalculados no backend, e calibrações com calibrador vencido são rejeitadas.
+- **Banco intercambiável:** o mesmo código roda em SQLite e SQL Server; só
+  muda a variável `DATABASE_URL`.
+
+## Como executar
+
+Pré-requisitos: Python 3.9 ou superior e um navegador moderno.
+
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+python -m app.seed_dev           # popula o banco local com dados fictícios
+uvicorn app.main:app --reload
+```
+
+A API sobe em `http://localhost:8000` e a documentação interativa (Swagger)
+em `http://localhost:8000/docs`.
+
+### 2. Frontend
+
+Em outro terminal:
+
+```bash
+cd frontend
+python -m http.server 5500
+```
+
+Abra `http://127.0.0.1:5500/index.html`. O endereço da API é detectado
+automaticamente a partir do endereço da página.
+
+### Variáveis de ambiente
+
+| Variável | Função |
+|---|---|
+| `DATABASE_URL` | Banco a usar. Sem ela, usa SQLite local. |
+| `ADMIN_UPLOAD_PASSWORD` | Senha para a carga de dados por CSV. Sem ela, o recurso fica desabilitado (HTTP 503). |
+| `API_KEY` | Se definida, exige o cabeçalho `X-API-Key` nos endpoints. Opcional. |
+
+Instalação sem internet, uso com SQL Server, acesso pelo tablet e demais
+detalhes estão em [`backend/README.md`](backend/README.md) e
+[`frontend/README.md`](frontend/README.md).
+
+## Principais endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/instrumentos`, `/calibradores`, `/procedimentos` | Cadastros (com busca e filtros) |
+| PUT | `/instrumentos/{id}` | Edição de dados do instrumento |
+| POST | `/calibracoes` | Registra uma calibração (idempotente por UUID) |
+| GET | `/calibracoes` | Histórico no servidor |
+| GET | `/certificados/{uuid}` | Certificado em PDF |
+| GET | `/dashboard/resumo` | Resumo do painel inicial |
+| POST | `/admin/carga-dados-reais` | Carga de dados por CSV (senha administrativa) |
+
+## Estrutura do repositório
+
+```text
+.
+├── frontend/   PWA: interface, IndexedDB, Service Worker e manifest
+├── backend/    API FastAPI (api, models, schemas, services, pdf)
+├── database/   Script SQL Server (schema.sql), dados de exemplo e instruções dos CSVs
+└── docs/       Roteiro de testes, identidade visual e publicação na nuvem
+```
+
+## Testes
+
+O roteiro de testes de aceite está em
+[`docs/fase9-testes.md`](docs/fase9-testes.md) e cobre perda de conexão,
+fechamento do app, várias calibrações offline, queda de rede durante a
+sincronização, duplicidade, dados inválidos, calibrador vencido, procedimento
+incompatível e rastreabilidade ponta a ponta.
+
+## Documentação adicional
+
+- [`docs/identidade-visual.md`](docs/identidade-visual.md): paleta e tokens de
+  design.
+- [`docs/deploy-azure.md`](docs/deploy-azure.md): publicação opcional da API
+  em nuvem, com chave de API.
+- [`database/dados_reais/README.md`](database/dados_reais/README.md): formato
+  dos CSVs para carga de dados.
+
+## Autoria
+
+Maria Aguiar. Orientador: *(preencher)*.
