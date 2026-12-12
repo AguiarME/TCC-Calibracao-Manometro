@@ -1,0 +1,24 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+sqlalchemy==2.0.35
+pydantic==2.9.2
+
+# SQLAlchemy usa greenlet por baixo dos panos. Sem versão fixa de
+# propósito: uma versão exata já falhou ao mudar de Python 3.9 para
+# 3.13 (não existia wheel pronto para uma das duas). Deixando livre,
+# o pip escolhe a versão mais nova com wheel pronto para o Python/SO
+# em uso.
+greenlet
+
+# Necessário apenas em produção, para conectar no SQL Server.
+# Requer também o driver ODBC instalado no sistema operacional
+# (ex: "ODBC Driver 17 for SQL Server").
+# Sem versão fixa pelo mesmo motivo do greenlet acima.
+pyodbc
+
+# Geração do certificado em PDF (Fase 8).
+reportlab
+
+# Necessário para receber uploads de arquivo (multipart/form-data) —
+# usado no upload de CSVs de dados reais direto pelo app.
+python-multipart

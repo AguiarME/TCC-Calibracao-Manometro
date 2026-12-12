@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sistema de Calibração</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#27245F" />
+  <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Calibração" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <header class="status-bar">
+    <div class="status-bar__brand">
+      <svg class="status-bar__leaf" viewBox="0 0 24 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M23 1C23 1 20 1 15 1C8 1 4 6 2 13C7 13 10 12 13 9C10 9 8 9 7 9C9 5 12 3 17 3C21.5 3 23 1 23 1Z" fill="#8DC93C"/>
+      </svg>
+      <span>Calibração</span>
+    </div>
+    <div class="status-pill" id="api-status-pill" data-state="checando">
+      <span class="status-pill__dot"></span>
+      <span class="status-pill__label">Verificando conexão…</span>
+    </div>
+  </header>
+
+  <main class="app">
+
+    <!-- ===================================================
+         TELA: inicial
+         =================================================== -->
+    <section class="screen" data-screen="home">
+      <div class="home">
+        <h1 class="home__title">Sistema de Calibração de Manômetros</h1>
+
+        <div class="home__dashboard" id="home-dashboard">
+          <div class="dashboard-stats">
+            <div class="dashboard-stat">
+              <div class="dashboard-stat__value" id="dashboard-calibrados">—</div>
+              <div class="dashboard-stat__label">Calibrados</div>
+            </div>
+            <div class="dashboard-stat">
+              <div class="dashboard-stat__value" id="dashboard-pendentes">—</div>
+              <div class="dashboard-stat__label">Pendentes</div>
+            </div>
+          </div>
+          <div id="dashboard-ultimas"></div>
+        </div>
+
+        <div class="home__actions-primary">
+          <button id="btn-nova-calibracao" type="button" class="btn btn-primary">
+            Nova calibração
+          </button>
+        </div>
+
+        <div class="btn-block-pair">
+          <button id="btn-pendentes" type="button" class="btn btn-secondary">
+            Pendentes
+          </button>
+          <button id="btn-historico" type="button" class="btn btn-secondary">
+            Histórico
+          </button>
+        </div>
+
+        <p class="home__pending" id="pendentes-count-label">
+          Carregando pendências…
+        </p>
+
+        <div class="sync-box">
+          <p class="sync-box__label" id="ultima-sincronizacao-label">
+            Verificando dados locais…
+          </p>
+          <button id="btn-atualizar-dados" type="button" class="btn-ghost">
+            Atualizar dados
+          </button>
+          <p class="sync-box__status" id="sync-dados-status"></p>
+        </div>
+
+        <button id="btn-admin" type="button" class="home__admin-link">
+          Carregar dados reais (admin)
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: buscar instrumento
+         =================================================== -->
+    <section class="screen" data-screen="buscar-instrumento">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="home" aria-label="Voltar ao início">←</button>
+        <div>
+          <h2 class="screen__title">Identificar instrumento</h2>
+          <p class="screen__subtitle">Busque por TAG ou número de série</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <input
+          type="text"
+          id="campo-busca-instrumento"
+          class="search-input"
+          placeholder="Ex: PG-034"
+          autocomplete="off"
+          inputmode="search"
+        />
+        <div id="lista-instrumentos"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: conferir instrumento
+         =================================================== -->
+    <section class="screen" data-screen="conferir-instrumento">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Conferir instrumento</h2>
+          <p class="screen__subtitle">Confirme os dados antes de continuar</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="conferir-instrumento-dados"></div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-confirmar-instrumento" type="button" class="btn btn-primary">
+          Confirmar instrumento
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: editar instrumento
+         =================================================== -->
+    <section class="screen" data-screen="editar-instrumento">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Editar instrumento</h2>
+          <p class="screen__subtitle">Corrige os dados deste instrumento no servidor</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div class="card">
+          <div id="editar-instrumento-campos"></div>
+        </div>
+        <div id="editar-instrumento-feedback"></div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-editar-instrumento-salvar" type="button" class="btn btn-primary">
+          Salvar alterações
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: selecionar procedimento
+         =================================================== -->
+    <section class="screen" data-screen="selecionar-procedimento">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Selecionar procedimento</h2>
+          <p class="screen__subtitle">Procedimentos compatíveis com o instrumento</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="lista-procedimentos"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: selecionar calibrador
+         =================================================== -->
+    <section class="screen" data-screen="selecionar-calibrador">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Selecionar calibrador</h2>
+          <p class="screen__subtitle">Calibradores vencidos ficam bloqueados</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="lista-calibradores"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: resumo
+         =================================================== -->
+    <section class="screen" data-screen="resumo">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="home" aria-label="Voltar ao início">←</button>
+        <div>
+          <h2 class="screen__title">Resumo</h2>
+          <p class="screen__subtitle">Seleção concluída</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="resumo-dados"></div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-continuar-medicoes" type="button" class="btn btn-primary">
+          Continuar para medições
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: medições
+         =================================================== -->
+    <section class="screen" data-screen="medicoes">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Medições</h2>
+          <p class="screen__subtitle" id="medicoes-subtitulo">Registre o valor medido em cada ponto</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="lista-medicoes"></div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-concluir-calibracao" type="button" class="btn btn-primary" disabled>
+          Concluir calibração
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: resultado
+         =================================================== -->
+    <section class="screen" data-screen="resultado">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="voltar" aria-label="Voltar">←</button>
+        <div>
+          <h2 class="screen__title">Resultado da calibração</h2>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="resultado-dados"></div>
+        <div id="resultado-salvar-feedback"></div>
+        <div class="next-phase-note">
+          "Salvar" grava esta calibração neste tablet (funciona sem
+          rede). O envio ao servidor é automático quando houver conexão.
+        </div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-salvar-calibracao" type="button" class="btn btn-primary">
+          Salvar calibração
+        </button>
+        <div style="height: 10px"></div>
+        <button id="btn-nova-calibracao-resultado" type="button" class="btn btn-secondary">
+          Nova calibração
+        </button>
+        <div style="height: 10px"></div>
+        <button type="button" class="btn-ghost" data-action="home">
+          Voltar ao início
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: pendentes
+         =================================================== -->
+    <section class="screen" data-screen="pendentes">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="home" aria-label="Voltar ao início">←</button>
+        <div>
+          <h2 class="screen__title">Pendentes</h2>
+          <p class="screen__subtitle">Calibrações salvas neste tablet, aguardando envio</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <button id="btn-sincronizar-agora" type="button" class="btn-ghost">
+          Sincronizar agora
+        </button>
+        <p class="sync-box__status" id="sync-fila-status"></p>
+        <div id="lista-pendentes"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: histórico
+         =================================================== -->
+    <section class="screen" data-screen="historico">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="home" aria-label="Voltar ao início">←</button>
+        <div>
+          <h2 class="screen__title">Histórico</h2>
+          <p class="screen__subtitle">Calibrações salvas neste tablet</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div id="lista-historico"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         TELA: admin — carga de dados reais via CSV
+         =================================================== -->
+    <section class="screen" data-screen="admin">
+      <div class="screen__header">
+        <button type="button" class="btn-back" data-action="home" aria-label="Voltar ao início">←</button>
+        <div>
+          <h2 class="screen__title">Carregar dados reais</h2>
+          <p class="screen__subtitle">Envie os CSVs com instrumentos, calibradores e procedimentos</p>
+        </div>
+      </div>
+      <div class="screen__body">
+        <div class="card">
+          <label class="admin-field-label" for="admin-senha">Senha mestre</label>
+          <input
+            type="password"
+            id="admin-senha"
+            class="search-input"
+            autocomplete="off"
+            placeholder="Senha"
+          />
+
+          <div class="admin-field-header">
+            <label class="admin-field-label" for="admin-arquivo-instrumentos">Instrumentos (CSV)</label>
+            <button type="button" class="admin-download-link" data-modelo="instrumentos">Baixar modelo</button>
+          </div>
+          <input type="file" id="admin-arquivo-instrumentos" class="admin-file-input" accept=".csv" />
+
+          <div class="admin-field-header">
+            <label class="admin-field-label" for="admin-arquivo-calibradores">Calibradores (CSV)</label>
+            <button type="button" class="admin-download-link" data-modelo="calibradores">Baixar modelo</button>
+          </div>
+          <input type="file" id="admin-arquivo-calibradores" class="admin-file-input" accept=".csv" />
+
+          <div class="admin-field-header">
+            <label class="admin-field-label" for="admin-arquivo-procedimentos">Procedimentos (CSV)</label>
+            <button type="button" class="admin-download-link" data-modelo="procedimentos">Baixar modelo</button>
+          </div>
+          <input type="file" id="admin-arquivo-procedimentos" class="admin-file-input" accept=".csv" />
+
+          <div class="admin-field-header">
+            <label class="admin-field-label" for="admin-arquivo-pontos">Pontos de procedimento (CSV)</label>
+            <button type="button" class="admin-download-link" data-modelo="pontos_procedimento">Baixar modelo</button>
+          </div>
+          <input type="file" id="admin-arquivo-pontos" class="admin-file-input" accept=".csv" />
+
+          <p class="admin-hint">
+            Envie só os arquivos que quiser atualizar agora — os demais podem
+            ficar em branco. Clique em "Baixar modelo" para obter um CSV já
+            com as colunas certas e um exemplo preenchido — edite/adicione
+            linhas nele e envie de volta.
+          </p>
+          <p class="admin-hint">
+            Datas no formato <code>AAAA-MM-DD</code> (ex: 2027-06-30).
+            Números aceitam vírgula ou ponto decimal. Campos em branco usam
+            um padrão razoável (ex: <code>status</code> vira
+            <code>ATIVO</code>, <code>tipo</code> vira
+            <code>MANOMETRO</code>).
+          </p>
+        </div>
+
+        <div id="admin-resultado"></div>
+      </div>
+      <div class="screen__footer">
+        <button id="btn-admin-enviar" type="button" class="btn btn-primary">
+          Enviar
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="update-banner" class="update-banner" hidden>
+    <span>Nova versão do aplicativo disponível.</span>
+    <button id="btn-atualizar-app" type="button" class="btn btn-primary update-banner__btn">
+      Atualizar agora
+    </button>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>
